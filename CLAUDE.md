@@ -1,71 +1,98 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code when working with this repository.
 
 ## Project Overview
 
-This is a Python tool for interacting with Even Realities G1 smart glasses via Bluetooth Low Energy (BLE). It provides:
-- BLE connection to G1 glasses (both left and right lenses)
-- Text display on the glasses HUD
-- Image/BMP rendering and transmission
-- Live speech-to-text transcription (via G1 mic or computer mic) using ElevenLabs API
+Matrix-AR is an open-source SDK for Even Realities G1 smart glasses. It provides:
+- BLE connection to G1 glasses (both lenses)
+- Text and image display on HUD
+- Live speech-to-text transcription (G1 mic or computer mic)
+- Voice assistant with Claude AI integration
+- Touch-to-talk gesture control
+- Extensible tools via MCP servers
 
 ## Running the Application
 
 ```bash
-# Install dependencies
-pip install -r requirements.txt
-pip install python-dotenv websockets lc3  # Additional deps
-pip install sounddevice  # Optional, for computer mic transcription
+# Install
+pip install -e ".[all]"
 
-# Set up environment (required for live transcription)
-export ELEVEN_LABS_API=your_api_key_here
-# Or add to .env file
+# Environment
+export ELEVEN_LABS_API=your_key
+export ANTHROPIC_API_KEY=your_key      # Optional
+export GOOGLE_MAPS_API_KEY=your_key    # Optional
 
-# Run the interactive tool
-python g1_interactive.py
+# Run
+matrix-ar
+# or
+python -m matrix_ar
 ```
 
-## Architecture
+## Project Structure
 
-### BLE Communication
-- Uses Nordic UART Service (NUS) for communication with glasses
-- TX characteristic (write): `6E400002-B5A3-F393-E0A9-E50E24DCCA9E`
-- RX characteristic (notify): `6E400003-B5A3-F393-E0A9-E50E24DCCA9E`
-- Connects to both left and right lenses independently
+```
+matrix_ar/
+├── core/              # BLE communication
+│   ├── connection.py  # G1Connection, scan_g1_devices, connect_to_pair
+│   ├── display.py     # send_text, send_image, clear_screen
+│   └── protocol.py    # Packet building, heartbeat
+├── audio/             # Audio processing
+│   ├── microphone.py  # enable_mic, disable_mic, AudioBuffer
+│   └── transcription.py # ElevenLabsTranscriber, LocalMicTranscriber
+├── agent/             # AI integration
+│   ├── claude.py      # invoke_claude_agent
+│   ├── jarvis.py      # Voice-activated mode
+│   └── jarvis_touch.py # Touch-to-talk mode
+├── tools/             # Google API tools (conditional)
+├── cli.py             # Interactive CLI
+└── constants.py       # Protocol constants
 
-### Key Protocol Details
-- **Text display**: Command `0x4E` with screen status `0x71` (TEXT_SHOW | NEW_CONTENT) - avoids triggering AI listening mode
-- **Image transmission**: Command `0x15` for data packets, `0x20` for finish, `0x16` for CRC verification
-- **Microphone**: Command `0x0E` to enable/disable, `0xF1` for audio data packets
-- **Heartbeat**: Command `0x25` sent every 5 seconds to maintain connection
+claude_agent_app/      # MCP-based agent with web UI
+├── anthropic_agent/   # Agent core + FastAPI server
+└── *_server.py        # MCP servers (places, transit, calendar, etc.)
+```
 
-### Audio Pipeline
-G1 mic audio is LC3 encoded (16kHz, 10ms frames, 20-byte packets). The pipeline:
-1. BLE notification receives 200-byte packets (10 LC3 frames)
-2. LC3 decoder converts to 16-bit PCM
-3. PCM audio streamed to ElevenLabs WebSocket API
-4. Transcription results displayed on glasses and terminal
+## Key Commands
 
-### Display
-- Resolution: 576x136 pixels, 1-bit BMP format
-- Image packets are 194 bytes each with CRC32 verification
+| Command | Description |
+|---------|-------------|
+| `/jarvis` | Voice assistant ("Jarvis Start/Stop") |
+| `/jarvis-touch` | Touch-to-talk (hold temple arm) |
+| `/live` | G1 mic transcription |
+| `/live-local` | Computer mic transcription |
+| `/img [fast\|turbo]` | Display image |
+| `/clear` | Clear display |
+| `/status` | Connection status |
+| `/quit` | Exit |
 
-## Interactive Commands
+## G1 Protocol Summary
 
-When running `g1_interactive.py`:
-- `/live` - G1 glasses microphone transcription (LC3 decode)
-- `/live-local` - Computer microphone transcription
-- `/img [fast|turbo]` - Send ASCII art image
-- `/sample1`, `/sample2` - Send sample BMP images
-- `/clear` - Clear display
-- `/status` - Show connection status
-- `/quit` - Exit
+| Item | Value |
+|------|-------|
+| Service UUID | `6E400001-B5A3-F393-E0A9-E50E24DCCA9E` |
+| TX (write) | `6E400002-B5A3-F393-E0A9-E50E24DCCA9E` |
+| RX (notify) | `6E400003-B5A3-F393-E0A9-E50E24DCCA9E` |
+| Display | 576x136 pixels, 1-bit BMP |
+| Audio | LC3 codec, 16kHz, 10ms frames |
+
+### Protocol Commands
+- `0x4E` - Text display (status `0x71` avoids AI mode)
+- `0x15/0x20/0x16` - Image data/finish/CRC
+- `0x0E` - Mic control (enable `0x01`, disable `0x00`)
+- `0xF1` - Audio data packets
+- `0xF5` - Gesture events
+- `0x25` - Heartbeat (every 5 seconds)
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - System design
+- [docs/BLE_PROTOCOL.md](docs/BLE_PROTOCOL.md) - Protocol specification
+- [docs/API_REFERENCE.md](docs/API_REFERENCE.md) - Public API
+- [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md) - Claude/MCP setup
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) - Development guide
 
 ## Dependencies
 
-Key libraries:
-- `bleak` - BLE communication
-- `lc3` - LC3 audio codec decoding
-- `websockets` - ElevenLabs realtime API
-- `Pillow` - Image rendering
+Core: `bleak`, `Pillow`, `websockets`, `httpx`, `python-dotenv`
+Optional: `lc3` (audio), `litellm`/`anthropic` (agent), `sounddevice` (local mic)
