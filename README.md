@@ -15,6 +15,10 @@ Open-source SDK for **Even Realities G1** smart glasses.
 - **Touch-to-Talk** - Temple arm gesture control
 - **Extensible Tools** - Places, transit, weather, calendar integrations
 
+## Architecture
+
+![Architecture](https://github.com/Feras797/matrix-ar/blob/main/assets/Image%2004.12.25%20at%2012.26.png)
+
 ## Quick Start
 
 ### Installation
