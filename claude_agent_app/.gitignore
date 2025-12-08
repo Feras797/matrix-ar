@@ -1,0 +1,30 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environment variables
+.env
+*.env
+!.env.example
+
+# Credentials (NEVER commit these)
+credentials.json
+token.json
+*.pem
+*.key
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+
+# Lock files (optional - remove if you want to track)
+# uv.lock
